@@ -18,7 +18,7 @@ class TokenCheck
     public function handle(Request $request, Closure $next)
     {
        $token = $request->bearerToken();
-       $user = User::where('token', $token)->first();
+       $user = User::findByToken($token);
        if(!$user){
            return response()->json(['message'=>'Utilisateur non-authorisé'], 401);
        }

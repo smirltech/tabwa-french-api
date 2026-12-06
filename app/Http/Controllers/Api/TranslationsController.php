@@ -51,7 +51,7 @@ class TranslationsController extends ApiController
     private function checkAuth(Request $request)
     {
         $token = $request->bearerToken();
-        return User::where('token', $token)->first();
+        return User::findByToken($token);
     }
 
     /**
