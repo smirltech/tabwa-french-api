@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Secret for the /git-deploy hook; empty disables the hook.
+    'deploy_secret' => env('DEPLOY_SECRET', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Api\AudioController;
 use App\Http\Controllers\Api\LexicsController;
-use App\Http\Controllers\Api\SendMailController;
 use App\Http\Controllers\Api\TranslationsController;
 use App\Http\Controllers\Api\TypesController;
 use App\Http\Controllers\Api\UserController;
@@ -30,22 +29,27 @@ Route::group(['middleware' => ['token']], function () {
     Route::post('editpass', [UserController::class, 'editpass']);
 
     Route::post('islogin', [UserController::class, 'islogin']);
+
+    Route::post('/audio_add', [AudioController::class, 'upload']);
 });
 
 Route::post('authtest', [UserController::class, 'authtest']);
-Route::post('register', [UserController::class, 'register']);
-Route::post('login', [UserController::class, 'login']);
 
-
-Route::post('deafpass', [UserController::class, 'deafpass']);
+/* Login and password-reset routes get a stricter rate limit to stop guessing. */
+Route::group(['middleware' => 'throttle:10,1'], function () {
+    Route::post('register', [UserController::class, 'register']);
+    Route::post('login', [UserController::class, 'login']);
+});
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();
 });
 
 
-Route::post('forgot-password', [UserController::class, 'forgot_password']);
-Route::post('forgot-password-reset', [UserController::class, 'forgot_password_reset']);
-Route::post('password-reset-confirm-code', [UserController::class, 'password_reset_confirm_code']);
+Route::group(['middleware' => 'throttle:5,1'], function () {
+    Route::post('forgot-password', [UserController::class, 'forgot_password']);
+    Route::post('forgot-password-reset', [UserController::class, 'forgot_password_reset']);
+    Route::post('password-reset-confirm-code', [UserController::class, 'password_reset_confirm_code']);
+});
 
 
 Route::group(['middleware' => 'auth:api'], function () {
@@ -59,5 +63,3 @@ Route::group(['middleware' => 'auth:api'], function () {
 Route::get('/types', [TypesController::class, 'index']);
 Route::get('/words', [LexicsController::class, 'index']);
 Route::get('/users', [UserController::class, 'index']);
-Route::post('/audio_add', [AudioController::class, 'upload']);
-Route::get('/send-mail', [SendMailController::class, 'create'])->name('send-mail-create');

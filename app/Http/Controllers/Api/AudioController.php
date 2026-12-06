@@ -41,6 +41,13 @@ class AudioController extends ApiController
             }
             $section = $request->input('section');
             $section_id = $request->input('section_id');
+            // Only allow known folders and numeric ids, so a request cannot
+            // write outside public/audio or overwrite arbitrary files.
+            if (!in_array($section, ['words', 'translations', 'examples'], true)
+                || !ctype_digit((string)$section_id)) {
+                $success['added'] = false;
+                return $this->sendError('Fail to add audio. Invalid section.', $success);
+            }
             $audio->move(public_path("audio/$section"), $section_id . '.' . $extension);
             $audioPath = url("audio/$section/" . $section_id . '.' . $extension);
             // return $audioPath;
@@ -59,6 +66,6 @@ class AudioController extends ApiController
     private function checkAuth(Request $request)
     {
         $token = $request->bearerToken();
-        return User::where('token', $token)->first();
+        return User::findByToken($token);
     }
 }

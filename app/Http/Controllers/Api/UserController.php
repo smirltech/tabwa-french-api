@@ -81,7 +81,7 @@ class UserController extends ApiController
     private function checkAuth(Request $request)
     {
         $token = $request->bearerToken();
-        return User::where('token', $token)->first();
+        return User::findByToken($token);
     }
 
     /**
@@ -135,7 +135,7 @@ class UserController extends ApiController
         if ($token === null) return "Fail";
         // $token = $request->header('rdc-token');
 
-        $user = User::where('token', $token)->first();
+        $user = User::findByToken($token);
         return json_encode($user);
     }
 
@@ -184,7 +184,7 @@ class UserController extends ApiController
             if ($user === null) {
                 $arr = array("status" => 400, "message" => "Email not found", "data" => array());
             } else {
-                $num_str = sprintf("%03d", mt_rand(1, 999)) . '-' . sprintf("%03d", mt_rand(1, 999));// . '-' . sprintf("%03d", mt_rand(1, 999));
+                $num_str = sprintf("%03d", random_int(0, 999)) . '-' . sprintf("%03d", random_int(0, 999));// . '-' . sprintf("%03d", mt_rand(1, 999));
 
                 $body_text = "Your password reset code is: " . $num_str . ".\n\nPlease use this code to ask for a reset of your password. This code will expire in 60 minutes.";
                 $details = [
@@ -236,7 +236,10 @@ class UserController extends ApiController
                     $arr = array("status" => 400, "message" => "Reset code not found", "data" => array());
                 } else {
                     $code = $ress->token;
-                    if ((Hash::check(request('code'), $code)) === true) {
+                    if (Carbon::parse($ress->created_at)->addMinutes(60)->isPast()) {
+                        DB::table('password_resets')->where('email', $request->input('email'))->delete();
+                        $arr = array("status" => 400, "message" => "Reset code expired", "data" => array());
+                    } elseif ((Hash::check(request('code'), $code)) === true) {
                         $arr = array("status" => 200, "message" => "Reset code accepted", "data" => array());
                     } else {
                         $arr = array("status" => 400, "message" => "Reset code not accepted", "data" => array());
@@ -270,7 +273,10 @@ class UserController extends ApiController
                     $arr = array("status" => 400, "message" => "Password not reset because user did not request reset", "data" => array());
                 } else {
                     $code = $ress->token;
-                    if ((Hash::check(request('code'), $code)) === true) {
+                    if (Carbon::parse($ress->created_at)->addMinutes(60)->isPast()) {
+                        DB::table('password_resets')->where('email', $request->input('email'))->delete();
+                        $arr = array("status" => 400, "message" => "Reset code expired", "data" => array());
+                    } elseif ((Hash::check(request('code'), $code)) === true) {
                         $user->password = Hash::make($request->input('password'));
                         $user->token = hash('sha256', Str::random(256));
                         $user->save();
@@ -282,14 +288,10 @@ class UserController extends ApiController
                         $arr = array("status" => 200, "message" => "Password reset successfully", "data" => $success);
                       
                       
-                        $success2['name'] = $user->name;
-                        $success2['email'] = $user->email;
-                        $success2['password'] = $request->input('password');
-                      
-                         $details = [
+                        $details = [
                             'subject' => 'Password reset',
                             'title' => 'Password reset successful',
-                            'body' => "Your password has been reset successfully with the following details : ".json_encode($success2).". You can now login with your new password.",
+                            'body' => "The password for your account (" . $user->email . ") has been reset successfully. You can now log in with your new password. If you did not do this, please contact us.",
                         ];
                         sendNormalMail($user->email, $details);
                     } else {
@@ -347,42 +349,5 @@ class UserController extends ApiController
      * @param int $id
      * @return \Illuminate\Http\Response
      */
-    public function deafpass(Request $request)
-    {
-        $validator = Validator::make($request->all(),
-            [
-                'email' => 'required|string',
-                'password' => 'required|string|min:6',
-            ]
-        );
-        if ($validator->fails()) {
-            return $this->sendError('Validator Error', $validator->errors());
-        }
-        //$user = $this->checkAuth($request);
-        //if ($user === null) {
-        // $success['added'] = false;
-        // return $this->sendError('Fail to modify user.', $success);
-        //}
 
-//return $request->input('email');
-
-        $user = User::where('email', $request->input('email'))->first();
-        //return $user;
-
-        if ($user != false) {
-            // bcrypt($input['password']);
-            $user->password = Hash::make($request->input('password'));//bcrypt($request->input('password'));
-            $user->token = hash('sha256', Str::random(60));
-            $user->save();
-            //$success['modified'] = true;
-            $success['id'] = $user->id;
-            $success['token'] = $user->token;
-            $success['name'] = $user->name;
-            $success['email'] = $user->email;
-            return $this->sendResponse($success, 'User modified successfully.');
-        }
-        //$success['modified'] = false;
-        return $this->sendError('Fail to modify user.', "User not found");
-
-    }
 }

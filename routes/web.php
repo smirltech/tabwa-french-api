@@ -25,7 +25,14 @@ use Illuminate\Support\Facades\Storage;
 
 Auth::routes();
 
-Route::match(['get', 'post'], 'git-deploy', function () {
+// Deploy hook: only runs when the request carries the secret set in
+// DEPLOY_SECRET (as ?secret=... or an X-Deploy-Secret header).
+Route::match(['get', 'post'], 'git-deploy', function (\Illuminate\Http\Request $request) {
+    $secret = (string) config('app.deploy_secret', '');
+    $given = (string) ($request->header('X-Deploy-Secret') ?? $request->query('secret', ''));
+    if ($secret === '' || !hash_equals($secret, $given)) {
+        abort(404);
+    }
     //exec('git reset --hard');
     exec('git pull origin master');
     //exec('composer dump-autoload');

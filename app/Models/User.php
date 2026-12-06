@@ -33,9 +33,22 @@ class User extends Authenticatable
         'password', 'remember_token', 'token', 'created_at', 'updated_at',
     ];
 
+    /**
+     * Find a user by API token. Returns null for an empty token, because
+     * where('token', null) would match users who have no token yet.
+     */
+    public static function findByToken(?string $token): ?User
+    {
+        if ($token === null || $token === '') {
+            return null;
+        }
+        return User::where('token', $token)->first();
+    }
+
     public static function findAll($controller)
     {
-        $users = User::orderBy('name', 'ASC')->get();
+        // Public endpoint: expose only display names, never emails.
+        $users = User::orderBy('name', 'ASC')->get(['id', 'name']);
         return $controller->sendResponse($users, 'Users retrieved successfully.');
     }
 
